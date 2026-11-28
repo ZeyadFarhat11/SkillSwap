@@ -8,7 +8,7 @@ module.exports = {
   AVATAR_SIZE: 400,
   BCRYPT_ROUNDS: 12,
   MIN_PASSWORD_LENGTH: 8,
-  ML_TIMEOUT_MS: 2000,
+  ML_TIMEOUT_MS: 15000,
 
   USER_ROLES: {
     USER: 'user',

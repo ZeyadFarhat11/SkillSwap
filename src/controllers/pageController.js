@@ -1,40 +1,5 @@
 const { STARTER_POINTS, USER_ROLES } = require('../config/constants');
-
-const PLACEHOLDER_MATCHES = [
-  {
-    id: 2,
-    name: 'Salma Mohammed',
-    roleTitle: 'Programmer',
-    rating: '4.9',
-    score: 92,
-    teaches: ['Python Programming', 'Data Structures', 'Web Development'],
-    learns: ['UI/UX Design', 'React', 'Node.js'],
-    ctaHref: '/requests',
-    ctaLabel: 'Schedule Swap',
-  },
-  {
-    id: 3,
-    name: 'Mohammed Ahmed',
-    roleTitle: 'IT Engineer',
-    rating: '4.6',
-    score: 84,
-    teaches: ['Cybersecurity', 'SQL & Databases', 'French'],
-    learns: ['Guitar', 'Video Editing', 'Spanish'],
-    ctaHref: '/requests',
-    ctaLabel: 'Schedule Swap',
-  },
-  {
-    id: 4,
-    name: 'Samy Ali',
-    roleTitle: 'Designer',
-    rating: '4.4',
-    score: 78,
-    teaches: ['Figma Design', 'Adobe Photoshop', 'React'],
-    learns: ['Content Writing', 'Excel', 'Public Speaking'],
-    ctaHref: '/requests',
-    ctaLabel: 'Schedule Swap',
-  },
-];
+const matchingService = require('../services/matchingService');
 
 function home(req, res) {
   if (req.session?.user) {
@@ -42,6 +7,7 @@ function home(req, res) {
       req.session.user.role === USER_ROLES.ADMIN ? '/admin/users' : '/suggestions'
     );
   }
+
   return res.render('pages/welcome', {
     title: 'Welcome',
     hideSidebar: true,
@@ -60,15 +26,23 @@ function welcomePoints(_req, res) {
   });
 }
 
-function suggestions(_req, res) {
-  return res.render('pages/suggestions', {
-    title: 'Suggestions',
-    useSidebar: true,
-    hideFooter: true,
-    activeNav: 'suggestions',
-    bodyClass: 'bg-[#F4F7FC] text-slate-800 antialiased min-h-screen',
-    matches: PLACEHOLDER_MATCHES,
-  });
+async function suggestions(req, res, next) {
+  try {
+    const currentUserId = req.session.user.id;
+
+    const matches = await matchingService.getSuggestions(currentUserId);
+
+    return res.render('pages/suggestions', {
+      title: 'Suggestions',
+      useSidebar: true,
+      hideFooter: true,
+      activeNav: 'suggestions',
+      bodyClass: 'bg-[#F4F7FC] text-slate-800 antialiased min-h-screen',
+      matches,
+    });
+  } catch (error) {
+    return next(error);
+  }
 }
 
 module.exports = {

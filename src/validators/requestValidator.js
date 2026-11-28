@@ -15,6 +15,7 @@ const requestIdParamSchema = z.object({
 
 const searchRequestQuerySchema = z.object({
   q: z.string().trim().max(100, 'Search query must be 100 characters or fewer.').optional(),
+  peerId: z.coerce.number().int().positive().optional(),
 });
 
 module.exports = {
