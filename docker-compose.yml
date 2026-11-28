@@ -8,8 +8,9 @@ services:
       MYSQL_DATABASE: skillswap
       MYSQL_USER: skillswap
       MYSQL_PASSWORD: skillswap
+      MYSQL_ROOT_HOST: "%"
     ports:
-      - '3306:3306'
+      - '3307:3306'
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

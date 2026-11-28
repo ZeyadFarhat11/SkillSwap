@@ -14,8 +14,18 @@ async function renderRequestsPage(
   try {
     const userId = req.session.user.id;
     const searchQuery = req.validated?.query?.q || '';
-    const { requests, peerOptions, myOfferedSkills, pointsBalance } =
-      await requestService.getRequestsPageData(userId, searchQuery);
+    const peerId = req.validated?.query?.peerId;
+
+    const {
+      requests,
+      peerOptions: allPeerOptions,
+      myOfferedSkills,
+      pointsBalance,
+    } = await requestService.getRequestsPageData(userId, searchQuery);
+
+    const peerOptions = peerId
+      ? allPeerOptions.filter((peer) => String(peer.id) === String(peerId))
+      : [];
 
     const swapRequests = requests.map((r) => ({
       id: r.id,
