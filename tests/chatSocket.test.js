@@ -66,14 +66,14 @@ function extractCsrfToken(html) {
   return match ? match[1] || match[2] : null;
 }
 
-async function seedUser({ name, email, status = 'active' }) {
+async function seedUser({ name, email, role = 'user', status = 'active' }) {
   const passwordHash = await bcrypt.hash('Password123!', 10);
   const user = {
     id: mockState.nextIds.user++,
     name,
     email,
     passwordHash,
-    role: 'user',
+    role,
     status,
     bio: null,
     avatarPath: null,
@@ -160,7 +160,7 @@ describe('Phase 6.1 WebSocket Live Chat (Socket.IO)', () => {
     }
   });
 
-  test('rejects unauthenticated and suspended socket connections', async () => {
+  test('rejects unauthenticated, suspended, and admin socket connections', async () => {
     await expect(connectSocket(baseUrl)).rejects.toThrow('Unauthorized');
 
     const alice = await seedUser({ name: 'Alice', email: 'alice@ws.test' });
@@ -168,6 +168,10 @@ describe('Phase 6.1 WebSocket Live Chat (Socket.IO)', () => {
     alice.status = 'suspended';
 
     await expect(connectSocket(baseUrl, cookie)).rejects.toThrow('Unauthorized');
+
+    const admin = await seedUser({ name: 'Admin WS', email: 'admin@ws.test', role: 'admin' });
+    const adminCookie = await getSessionCookie(baseUrl, admin.email);
+    await expect(connectSocket(baseUrl, adminCookie)).rejects.toThrow('Unauthorized');
   });
 
   test('delivers live messages to sender and receiver, tracks presence, and isolates unrelated users', async () => {

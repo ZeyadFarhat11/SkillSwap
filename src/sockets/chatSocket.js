@@ -4,7 +4,7 @@ const messageService = require('../services/messageService');
 const { sendMessageSchema } = require('../validators/messageValidator');
 const { addUserSocket, removeUserSocket } = require('./presence');
 const AppError = require('../utils/AppError');
-const { USER_STATUSES } = require('../config/constants');
+const { USER_ROLES, USER_STATUSES } = require('../config/constants');
 
 const DEFAULT_RATE_WINDOW_MS = 15 * 60 * 1000;
 const DEFAULT_RATE_MAX = 30;
@@ -87,7 +87,7 @@ function attachChatSocket(httpServer, sessionMiddleware, options = {}) {
       }
 
       const dbUser = await userModel.findById(sessionUser.id);
-      if (!dbUser || dbUser.status !== USER_STATUSES.ACTIVE) {
+      if (!dbUser || dbUser.status !== USER_STATUSES.ACTIVE || dbUser.role !== USER_ROLES.USER) {
         return next(new Error('Unauthorized'));
       }
 

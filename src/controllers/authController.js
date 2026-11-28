@@ -186,9 +186,8 @@ function showLogin(_req, res) {
 async function login(req, res, next) {
   try {
     const user = await authService.loginUser(req.validatedBody);
-    const inMaintenance = res.locals.platformSettings?.maintenanceMode === true;
     const redirectTo =
-      inMaintenance && user.role === USER_ROLES.ADMIN ? '/admin/users' : '/suggestions';
+      user.role === USER_ROLES.ADMIN ? '/admin/users' : '/suggestions';
     return establishUserSession(req, res, next, user, 'Welcome back!', redirectTo);
   } catch (err) {
     if (err instanceof AppError) {

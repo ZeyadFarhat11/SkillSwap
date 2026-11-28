@@ -1,4 +1,5 @@
 const notificationService = require('../services/notificationService');
+const { USER_ROLES } = require('../config/constants');
 
 /**
  * Populate res.locals.hasNewNotifications for authenticated sidebar views.
@@ -6,7 +7,12 @@ const notificationService = require('../services/notificationService');
 async function attachNotificationBadge(req, res, next) {
   res.locals.hasNewNotifications = false;
 
-  if (req.method !== 'GET' || !req.session?.user?.id || req.path === '/notifications') {
+  if (
+    req.method !== 'GET' ||
+    !req.session?.user?.id ||
+    req.session.user.role === USER_ROLES.ADMIN ||
+    req.path === '/notifications'
+  ) {
     return next();
   }
 

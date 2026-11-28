@@ -285,7 +285,7 @@ async function loginAgent(email) {
     password: 'Password123!',
   });
   expect(res.statusCode).toBe(302);
-  return agent;
+  return { agent, location: res.headers.location };
 }
 
 describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error Handling', () => {
@@ -302,7 +302,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
       expect((await request(app).get(path)).statusCode).toBe(302);
     }
 
-    const userAgent = await loginAgent(regular.email);
+    const { agent: userAgent } = await loginAgent(regular.email);
     const userCsrf = extractCsrfToken((await userAgent.get('/suggestions')).text);
 
     for (const path of ['/admin/users', '/admin/skills', '/admin/sessions', '/admin/settings', '/admin/reports']) {
@@ -338,7 +338,8 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
       ).statusCode
     ).toBe(403);
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent, location: adminLoginLocation } = await loginAgent(admin.email);
+    expect(adminLoginLocation).toBe('/admin/users');
     const usersPage = await adminAgent.get('/admin/users');
     expect(usersPage.statusCode).toBe(200);
     // Sidebar has the 4 requested links
@@ -361,7 +362,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
     const admin = await seedUser({ name: 'Admin One', email: 'admin@test.com', role: 'admin', pointsBalance: 20 });
     const alice = await seedUser({ name: 'Alice Active', email: 'alice@test.com', pointsBalance: 50 });
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
     const page = await adminAgent.get('/admin/users');
     expect(page.statusCode).toBe(200);
     expect(page.text).toContain('Overview');
@@ -411,7 +412,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
       pointsBalance: 20,
     });
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
     const page = await adminAgent.get('/admin/users');
     expect(page.statusCode).toBe(200);
     expect(page.text).toContain(`/admin/users/${alice.id}/points-adjustment`);
@@ -481,7 +482,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
       status: 'scheduled',
     });
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
     const skillsPage = await adminAgent.get('/admin/skills');
     expect(skillsPage.statusCode).toBe(200);
     expect(skillsPage.text).toContain('action="/admin/skills"');
@@ -561,7 +562,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
       status: 'completed',
     });
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
     const sessionsPage = await adminAgent.get('/admin/sessions');
     expect(sessionsPage.statusCode).toBe(200);
     expect(sessionsPage.text).toContain('Session Management');
@@ -579,7 +580,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
     const admin = await seedUser({ name: 'Admin One', email: 'admin@test.com', role: 'admin' });
     const regular = await seedUser({ name: 'Nour User', email: 'nour@test.com', role: 'user' });
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
     const settingsPage = await adminAgent.get('/admin/settings');
     expect(settingsPage.statusCode).toBe(200);
     const csrf = extractCsrfToken(settingsPage.text);
@@ -682,7 +683,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
     expect(maintOnRes.statusCode).toBe(302);
     expect(mockState.platformSettings.maintenanceMode).toBe(true);
 
-    const userAgent = await loginAgent(regular.email);
+    const { agent: userAgent } = await loginAgent(regular.email);
     const blockedByMaint = await userAgent.get('/suggestions');
     expect(blockedByMaint.statusCode).toBe(503);
     expect(blockedByMaint.text).toContain('scheduled maintenance');
@@ -707,7 +708,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
     };
     mockState.reports.push(rep);
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
     const reportsPage = await adminAgent.get('/admin/reports');
     expect(reportsPage.statusCode).toBe(200);
     const csrf = extractCsrfToken(reportsPage.text);
@@ -805,7 +806,7 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
       }
     );
 
-    const adminAgent = await loginAgent(admin.email);
+    const { agent: adminAgent } = await loginAgent(admin.email);
 
     // Users table search by q and status
     const usersSearch = await adminAgent.get('/admin/users?q=Zebra&status=active');
@@ -838,5 +839,40 @@ describe('Phase 8 Admin Pages, Moderation, Points Adjustment, Settings & Error H
     expect(reportsSearch.text).toContain('/js/adminSearch.js');
     expect(reportsSearch.text).toContain('Dark mode glitch');
     expect(reportsSearch.text).not.toContain('No show issue');
+  });
+
+  test('Phase 8.1 restricts admins from user-only POST actions and hides admins from peer listings', async () => {
+    const admin = await seedUser({ name: 'Admin Isolated', email: 'adminiso@test.com', role: 'admin' });
+    const regular = await seedUser({ name: 'Regular Peer', email: 'peer@test.com', role: 'user' });
+
+    const { agent: adminAgent, location } = await loginAgent(admin.email);
+    expect(location).toBe('/admin/users');
+
+    const adminPage = await adminAgent.get('/admin/users');
+    const csrf = extractCsrfToken(adminPage.text);
+
+    const blockedPosts = [
+      ['/profile/edit', { _csrf: csrf, name: 'Hacked' }],
+      ['/profile/avatar', { _csrf: csrf }],
+      ['/skills/mine', { _csrf: csrf, skillId: 1, type: 'offer', level: 'beginner' }],
+      ['/skills/mine/1/delete', { _csrf: csrf }],
+      ['/availability', { _csrf: csrf, dayOfWeek: 1, startTime: '09:00', endTime: '10:00' }],
+      ['/availability/1/delete', { _csrf: csrf }],
+      ['/requests', { _csrf: csrf, receiverId: regular.id, wantedSkillId: 1 }],
+      ['/requests/1/accept', { _csrf: csrf }],
+      ['/sessions', { _csrf: csrf, swapRequestId: 1, dateTime: '2026-12-01T10:00' }],
+      ['/sessions/1/complete', { _csrf: csrf }],
+      ['/sessions/1/rating', { _csrf: csrf, stars: 5 }],
+      ['/messages', { _csrf: csrf, receiverId: regular.id, content: 'Hi' }],
+      ['/notifications/clear', { _csrf: csrf }],
+      ['/reports', { _csrf: csrf, type: 'other', subject: 'Test', description: 'Admin report test' }],
+    ];
+
+    for (const [postPath, payload] of blockedPosts) {
+      const res = await adminAgent.post(postPath).type('form').send(payload);
+      expect(res.statusCode).toBe(403);
+      expect(res.text).toContain('Admin Dashboard');
+      expect(res.text).not.toContain('Points Wallet');
+    }
   });
 });

@@ -79,7 +79,7 @@ async function seedAndLogin({ name, email, role = 'user' }) {
     password: 'Password123!',
   });
   expect(res.statusCode).toBe(302);
-  expect(res.headers.location).toBe('/suggestions');
+  expect(res.headers.location).toBe(role === 'admin' ? '/admin/users' : '/suggestions');
   return { agent, user };
 }
 
@@ -206,5 +206,51 @@ describe('Phase 4 Converted Pug pages & route guards', () => {
     const reportsRes = await adminAgent.get('/admin/reports');
     expect(reportsRes.statusCode).toBe(200);
     expect(reportsRes.text).toContain('Reports Management');
+
+    for (const adminPageRes of [usersRes, skillsRes, sessionsRes, settingsRes, reportsRes]) {
+      expect(adminPageRes.text).not.toContain('Switch to User App');
+      expect(adminPageRes.text).not.toContain('href="/suggestions"');
+      expect(adminPageRes.text).not.toContain('href="/notifications"');
+    }
+  });
+
+  test('Phase 8.1 redirects admin login/home to /admin/users and restricts admin from user pages and user sidebar', async () => {
+    const { agent: adminAgent } = await seedAndLogin({
+      name: 'Admin Only',
+      email: 'adminonly@example.com',
+      role: 'admin',
+    });
+
+    const rootRes = await adminAgent.get('/');
+    expect(rootRes.statusCode).toBe(302);
+    expect(rootRes.headers.location).toBe('/admin/users');
+
+    const blockedUserRoutes = [
+      '/welcome',
+      '/suggestions',
+      '/profile',
+      '/profile/edit',
+      '/users/1',
+      '/skills',
+      '/availability',
+      '/requests',
+      '/sessions',
+      '/sessions/1/review',
+      '/messages',
+      '/messages/1',
+      '/points',
+      '/notifications',
+      '/reports',
+    ];
+
+    for (const userPath of blockedUserRoutes) {
+      const res = await adminAgent.get(userPath);
+      expect(res.statusCode).toBe(403);
+      expect(res.text).toContain('Admin Dashboard');
+      expect(res.text).toContain('Back to Admin Dashboard');
+      expect(res.text).toContain('href="/admin/users"');
+      expect(res.text).not.toContain('Points Wallet');
+      expect(res.text).not.toContain('href="/suggestions"');
+    }
   });
 });
