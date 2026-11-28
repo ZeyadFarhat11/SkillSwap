@@ -1,4 +1,11 @@
 const request = require('supertest');
+
+jest.mock('../src/models/prisma', () => ({
+  platformSetting: {
+    findUnique: jest.fn(async () => null),
+  },
+}));
+
 const app = require('../src/app');
 
 describe('Phase 1 Express app & base layout', () => {

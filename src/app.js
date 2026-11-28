@@ -58,6 +58,10 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 const sessionMiddleware = createSessionMiddleware();
 app.sessionMiddleware = sessionMiddleware;
 
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(cookieParser(env.SESSION_SECRET));
@@ -80,10 +84,6 @@ app.use(attachNotificationBadge);
 app.use(csrfProtection);
 app.use(attachCsrfToken);
 app.use(enforceMaintenanceMode);
-
-app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok' });
-});
 
 app.use(pageRoutes);
 app.use(authRoutes);

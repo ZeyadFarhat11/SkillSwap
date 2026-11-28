@@ -21,4 +21,28 @@ describe('Configuration & constants', () => {
       database: 'skillswap_db',
     });
   });
+
+  test('parseDatabaseUrl enables TLSv1.2 for sslaccept, ssl-mode, and TiDB Cloud URLs', () => {
+    const tidb = parseDatabaseUrl(
+      'mysql://user:pass@gateway01.eu-central-1.prod.aws.tidbcloud.com:4000/skillswap?sslaccept=strict'
+    );
+    expect(tidb).toEqual({
+      host: 'gateway01.eu-central-1.prod.aws.tidbcloud.com',
+      port: 4000,
+      user: 'user',
+      password: 'pass',
+      database: 'skillswap',
+      ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true },
+    });
+
+    const relaxed = parseDatabaseUrl(
+      'mysql://user:pass@db.example.com:3306/app?sslaccept=accept_invalid_certs'
+    );
+    expect(relaxed.ssl).toEqual({ minVersion: 'TLSv1.2', rejectUnauthorized: false });
+
+    const requiredMode = parseDatabaseUrl(
+      'mysql://user:pass@db.example.com:3306/app?ssl-mode=REQUIRED'
+    );
+    expect(requiredMode.ssl).toEqual({ minVersion: 'TLSv1.2', rejectUnauthorized: true });
+  });
 });

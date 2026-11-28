@@ -138,6 +138,24 @@
   - Tests & checks:
     - Extended `tests/pages.test.js`, `tests/admin.test.js`, and `tests/chatSocket.test.js` covering admin login/home redirects, `403` isolation across all user GET/POST routes and Socket.IO chat, admin-only sidebar/error rendering, and absence of user-app links on admin pages.
 
+- **Post-Phase 8.1 (Documentation, TLS/TiDB DB support, & `/health` ordering)** — implemented:
+  - Project documentation (`README.md`):
+    - Added root `README.md` summarizing implemented features, tech stack, repository structure, environment variables, Docker/Prisma setup, seed scripts, and npm commands.
+  - Cloud MySQL / TiDB TLS support & early health check (`src/config/db.js`, `src/app.js`, `tests/config.test.js`, `tests/app.test.js`):
+    - Added `resolveSslConfig` in `src/config/db.js` (`parseDatabaseUrl`) to configure `TLSv1.2` SSL options from `DATABASE_URL` parameters (`sslaccept`, `ssl-mode`/`sslmode`, `ssl`) and automatically require verified TLS for `.tidbcloud.com` hosts.
+    - Moved `GET /health` in `src/app.js` ahead of body parsing, session middleware, `attachPlatformSettings`, CSRF, and `enforceMaintenanceMode` so platform health probes always return `200 { status: 'ok' }` without requiring DB/session access or failing during maintenance mode.
+    - Added TLS/TiDB unit tests in `tests/config.test.js` and `prisma.platformSetting` mock coverage in `tests/app.test.js`.
+
+- **Phase 7 (ML-based skill matching — merged via PR #1 `feature/skillswap-ml-matching`)** — implemented:
+  - Python inference model (`ml/predict.py`, `ml/skillswap_one_way_model.joblib`):
+    - Added pre-trained `joblib` classifier bundle and stdin/stdout Python scorer reading candidate features (`skill_level_fit`, `shared_slots`, `availability_ratio`, `provider_rating`, `provider_reliability`) via `pandas` and returning `0–100` match probabilities.
+  - Matching service & config (`src/services/matchingService.js`, `src/config/constants.js`, `docker-compose.yml`, `package.json`):
+    - Implemented `getSuggestions(currentUserId)` to filter active peers offering skills wanted by the user, compute availability overlap, skill-level fit, average rating, and teaching reliability, run `ml/predict.py` via `child_process.spawn` (`PYTHON_COMMAND || 'py'`, `ML_TIMEOUT_MS: 15000`), and sort mutual matches first then descending ML score.
+    - Updated `docker-compose.yml` (host MySQL port `3307:3306`, `MYSQL_ROOT_HOST: "%"`) and added `allowScripts` in `package.json`.
+  - Suggestions & swap targeting (`src/controllers/pageController.js`, `src/controllers/requestController.js`, `src/validators/requestValidator.js`, `src/views/pages/requests.pug`):
+    - Replaced `PLACEHOLDER_MATCHES` on `GET /suggestions` with `matchingService.getSuggestions(currentUserId)` linking matches to `/requests?peerId=<id>`.
+    - Added `peerId` query validation in `searchRequestQuerySchema` and filtered `peerOptions` in `requestController.js` when `peerId` is specified.
+
 ## Decisions
 
 Decisions made outside [docs/ARCHITECTURE.md](ARCHITECTURE.md):
@@ -187,6 +205,11 @@ Decisions made outside [docs/ARCHITECTURE.md](ARCHITECTURE.md):
     - Updated `errorHandler.js` to map malformed JSON (`entity.parse.failed` -> `400`) and oversized uploads (`LIMIT_FILE_SIZE` -> `413`), and updated `error.pug` to hide the sidebar for guests (`hideSidebar: !req.session?.user`).
 26. **Phase 8.1 admin-only access isolation (`src/routes/*`, `src/controllers/{auth,page}Controller.js`, `src/views/layouts/base.pug`, `src/views/partials/adminTopbar.pug`, `src/sockets/chatSocket.js`)**:
     - Enforced `requireRole('user')` on all user-facing routes and Socket.IO chat connections rather than silently redirecting user routes, keeping `403 Forbidden` behavior symmetric with `requireRole('admin')` while redirecting `GET /` and `POST /login` to `/admin/users` and rendering `adminSidebar` + `Back to Admin Dashboard` on admin error pages.
+27. **Cloud MySQL TLS & pre-session health endpoint (`src/config/db.js`, `src/app.js`)**:
+    - Resolved `mysql2` TLSv1.2 SSL options directly from `DATABASE_URL` query parameters and `.tidbcloud.com` hostnames so `express-mysql-session` matches Prisma's SSL connections.
+    - Mounted `GET /health` before session, platform-settings, CSRF, and maintenance-mode middlewares so infrastructure health checks stay independent of database availability and maintenance mode.
+28. **Local Python CLI ML matcher (`ml/predict.py`, `ml/skillswap_one_way_model.joblib`, `src/services/matchingService.js`, `src/config/constants.js`)**:
+    - Implemented Phase 7 matching via a pre-trained `joblib` model invoked through `child_process.spawn` (`PYTHON_COMMAND || 'py'`, `ML_TIMEOUT_MS: 15000`) instead of a separate FastAPI HTTP service (`ml-service/`), and scoped `/requests` peer card rendering to `?peerId=` selections from `/suggestions`.
 
 ## Deferred pages
 
@@ -205,12 +228,16 @@ Pages in `frontend-original/` skipped by team decision (outside `docs/ARCHITECTU
 
 ## Known issues
 
-- **Sandbox restrictions on Windows**: Inside the sandbox, `npm test` fails Supertest loopback binds (`connect EACCES 127.0.0.1:<port>`), `npm run build:css` fails with `EPERM` opening `public/css/app.css`, and `.git/*.lock` file creation fails with `Permission denied`. All succeed when run outside the sandbox.
-- **DB runtime / seed status unverified here**: MySQL container startup, `prisma migrate dev`, and `prisma/seed.js` execution remain unverified (`localhost:3306` unreachable from sandbox). Phase 2–4 tests use in-memory Prisma mocks.
+- **Sandbox restrictions on Windows**: Inside the sandbox, `npm test` fails Supertest/Socket.IO loopback binds (`connect EACCES 127.0.0.1:<port>` on 11 HTTP/Socket test suites; non-network suites `tests/config.test.js` and `tests/seedDemo.test.js` pass), `npm run build:css` fails with `EPERM` opening `public/css/app.css`, and `.git/*.lock` file creation fails with `Permission denied`. All succeed when run outside the sandbox.
+- **DB runtime / seed status unverified here**: MySQL container startup, `prisma migrate dev`/`deploy`, and `prisma/seed.js` execution remain unverified (`localhost:3306` unreachable from sandbox). All 13 test suites (`tests/*.test.js`, 61 tests total) use in-memory Prisma mocks rather than a live MySQL instance.
 - **Prisma `package.json#prisma` deprecation warning**: `npx prisma validate` warns that `package.json#prisma` is deprecated and will be removed in Prisma 7.
+- **ML matching runtime & test alignment (`src/services/matchingService.js`, `src/controllers/requestController.js`)**:
+  - `matchingService.getSuggestions` spawns `ml/predict.py` via `PYTHON_COMMAND || 'py'` (requiring Python with `joblib` and `pandas` installed) without a SQL fallback if the Python process fails or times out.
+  - Existing Jest mocks/assertions in suites hitting `GET /suggestions` and `GET /requests` (such as `tests/requests.test.js` checking `'No peers offering skills match'` and `tests/pages.test.js`) have not yet been updated for PR #1's `matchingService` and `?peerId=` `requests.pug` changes.
+- **Unused Phase 1 `home.pug` template**: `src/views/pages/home.pug` remains in `src/views/pages/` from Phase 1, while `GET /` renders `src/views/pages/welcome.pug` for guests and redirects authenticated users.
 - **No standalone `GET /reviews` route**: Sidebars in `frontend-original/` do not link to `/reviews`; received reviews now render with live `ratings` data and computed average rating via `partials/reviews.pug` on `/profile` and `/users/:id`.
 
 ## Next
 
-- Review Phase 8 admin moderation, signed points adjustment, and error-handling changes on `phase-8-admin-polish` (commit and merge to `main` when ready).
-- Implement **Phase 7** (`ml-service` FastAPI matcher + `suggestionService.js` with 2s timeout + SQL fallback) whenever ready.
+- Run `npm test` outside the sandbox and update Jest mocks/tests (`tests/requests.test.js`, `tests/pages.test.js`, `tests/auth.test.js`, `tests/notifications.test.js`, `tests/admin.test.js`) plus add unit tests for `src/services/matchingService.js` and a graceful fallback if Python is unavailable.
+- Verify MySQL/TiDB runtime setup (`npx prisma migrate deploy`, `npm run prisma:seed`, and optionally `npm run prisma:seed:demo`) outside the sandbox.
