@@ -23,6 +23,7 @@ async function findActivePeersWithOfferedSkills(excludeUserId) {
   return prisma.user.findMany({
     where: {
       id: { not: excludeUserId },
+      role: USER_ROLES.USER,
       status: USER_STATUSES.ACTIVE,
       userSkills: {
         some: {
@@ -145,6 +146,7 @@ async function findActiveBasicPeers(excludeUserId) {
   return prisma.user.findMany({
     where: {
       id: { not: excludeUserId },
+      role: USER_ROLES.USER,
       status: USER_STATUSES.ACTIVE,
     },
     select: {

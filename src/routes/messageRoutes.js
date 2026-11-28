@@ -1,24 +1,25 @@
 const express = require('express');
-const { requireAuth } = require('../middlewares/auth');
+const { requireAuth, requireRole } = require('../middlewares/auth');
 const { validate } = require('../middlewares/validate');
 const { messagesLimiter } = require('../middlewares/rateLimiter');
 const messageController = require('../controllers/messageController');
 const { sendMessageSchema, userIdParamSchema } = require('../validators/messageValidator');
+const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
 
-router.get('/messages', requireAuth, messageController.listMessages);
+router.use('/messages', requireAuth, requireRole(USER_ROLES.USER));
+
+router.get('/messages', messageController.listMessages);
 
 router.get(
   '/messages/:userId',
-  requireAuth,
   validate(userIdParamSchema, { source: 'params' }),
   messageController.showChat
 );
 
 router.post(
   '/messages',
-  requireAuth,
   messagesLimiter,
   validate(sendMessageSchema, {
     source: 'body',

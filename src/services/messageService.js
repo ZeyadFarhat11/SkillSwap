@@ -2,7 +2,7 @@ const messageModel = require('../models/messageModel');
 const userModel = require('../models/userModel');
 const { isUserOnline } = require('../sockets/presence');
 const AppError = require('../utils/AppError');
-const { USER_STATUSES } = require('../config/constants');
+const { USER_ROLES, USER_STATUSES } = require('../config/constants');
 
 /**
  * Format a relative time string for conversation previews.
@@ -26,7 +26,7 @@ async function sendMessage(senderId, { receiverId, content }) {
   }
 
   const receiver = await userModel.findById(receiverId);
-  if (!receiver || receiver.status !== USER_STATUSES.ACTIVE) {
+  if (!receiver || receiver.status !== USER_STATUSES.ACTIVE || receiver.role === USER_ROLES.ADMIN) {
     throw new AppError('Recipient not found.', 404);
   }
 
@@ -63,7 +63,7 @@ async function getThread(currentUserId, peerId) {
   }
 
   const peer = await userModel.findById(peerId);
-  if (!peer || peer.status !== USER_STATUSES.ACTIVE) {
+  if (!peer || peer.status !== USER_STATUSES.ACTIVE || peer.role === USER_ROLES.ADMIN) {
     throw new AppError('User not found.', 404);
   }
 

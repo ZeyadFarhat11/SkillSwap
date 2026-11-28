@@ -1,16 +1,18 @@
 const express = require('express');
 const skillController = require('../controllers/skillController');
-const { requireAuth } = require('../middlewares/auth');
+const { requireAuth, requireRole } = require('../middlewares/auth');
 const { validate } = require('../middlewares/validate');
 const { addUserSkillSchema, userSkillIdParamSchema } = require('../validators/skillValidator');
+const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
 
-router.get('/skills', requireAuth, skillController.showSkills);
+router.use('/skills', requireAuth, requireRole(USER_ROLES.USER));
+
+router.get('/skills', skillController.showSkills);
 
 router.post(
   '/skills/mine',
-  requireAuth,
   validate(addUserSkillSchema, {
     onError: (req, res, next, { firstMessage, formData }) =>
       skillController.renderSkillsPage(req, res, next, {
@@ -24,7 +26,6 @@ router.post(
 
 router.post(
   '/skills/mine/:id/delete',
-  requireAuth,
   validate(userSkillIdParamSchema, { source: 'params' }),
   skillController.deleteSkill
 );

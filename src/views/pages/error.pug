@@ -9,5 +9,5 @@ block content
       .pt-3
         a(
           class='inline-flex items-center px-5 py-2.5 rounded-full bg-[#0058b8] hover:bg-[#004ba0] text-white text-sm font-semibold transition-colors'
-          href=(currentUser ? '/suggestions' : '/')
-        )= currentUser ? 'Back to dashboard' : 'Back to home'
+          href=(currentUser ? (currentUser.role === 'admin' ? '/admin/users' : '/suggestions') : '/')
+        )= currentUser ? (currentUser.role === 'admin' ? 'Back to Admin Dashboard' : 'Back to dashboard') : 'Back to home'

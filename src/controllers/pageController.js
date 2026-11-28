@@ -1,4 +1,4 @@
-const { STARTER_POINTS } = require('../config/constants');
+const { STARTER_POINTS, USER_ROLES } = require('../config/constants');
 
 const PLACEHOLDER_MATCHES = [
   {
@@ -38,7 +38,9 @@ const PLACEHOLDER_MATCHES = [
 
 function home(req, res) {
   if (req.session?.user) {
-    return res.redirect('/suggestions');
+    return res.redirect(
+      req.session.user.role === USER_ROLES.ADMIN ? '/admin/users' : '/suggestions'
+    );
   }
   return res.render('pages/welcome', {
     title: 'Welcome',

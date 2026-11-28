@@ -3,7 +3,7 @@ const sessionModel = require('../models/sessionModel');
 const storageService = require('./storageService');
 const ratingService = require('./ratingService');
 const AppError = require('../utils/AppError');
-const { SKILL_TYPES, USER_STATUSES, SESSION_STATUSES } = require('../config/constants');
+const { SKILL_TYPES, USER_ROLES, USER_STATUSES, SESSION_STATUSES } = require('../config/constants');
 const { DAY_NAMES, formatPrismaTime } = require('../utils/time');
 
 function normalizeAvatarPath(avatarPath) {
@@ -107,7 +107,10 @@ function buildProgressHighlights({ userId, completedSessions, reviewsSummary, of
  */
 async function getProfile(userId, { includePrivate = false } = {}) {
   const user = await userModel.findProfileById(userId);
-  if (!user || (!includePrivate && user.status === USER_STATUSES.SUSPENDED)) {
+  if (
+    !user ||
+    (!includePrivate && (user.status === USER_STATUSES.SUSPENDED || user.role === USER_ROLES.ADMIN))
+  ) {
     throw new AppError('Profile not found.', 404);
   }
 

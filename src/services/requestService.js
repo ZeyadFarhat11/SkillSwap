@@ -5,6 +5,7 @@ const AppError = require('../utils/AppError');
 const {
   SWAP_STATUSES,
   SKILL_TYPES,
+  USER_ROLES,
   USER_STATUSES,
   POINTS_PER_SESSION,
 } = require('../config/constants');
@@ -29,7 +30,7 @@ async function sendRequest(senderId, { receiverId, wantedSkillId, offeredSkillId
   if (!receiver) {
     throw new AppError('Receiver not found.', 404);
   }
-  if (receiver.status !== USER_STATUSES.ACTIVE) {
+  if (receiver.status !== USER_STATUSES.ACTIVE || receiver.role === USER_ROLES.ADMIN) {
     throw new AppError('You can only send requests to active users.', 400);
   }
 

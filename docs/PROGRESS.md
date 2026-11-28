@@ -127,6 +127,17 @@
     - Expanded `tests/admin.test.js`, `tests/reportsPoints.test.js`, and `tests/pages.test.js` covering all 4 admin views, table search filtering across all admin tables, HTML cards/Overview chart, add/remove skills + FK guard, read-only admin sessions, signed points adjustment (`FOR UPDATE`, non-admin `403`, `<0` guard, sum invariant), General Info & Platform Preferences enforcement (`allowRegistrations`, `requireEmailVerification`, `maintenanceMode`), and 404/500 pages.
     - Verified `npm run lint` (0 errors, 0 warnings), `npx prisma validate`, Pug compilation across all `src/views/pages/*.pug`, `npm run build:css`, and `npm test` (13/13 suites, 58/58 tests passing).
 
+- **Phase 8.1 (Admin-only routing & user-feature restriction)** — implemented and tested:
+  - Auth & home redirects (`src/controllers/authController.js`, `src/controllers/pageController.js`):
+    - Redirected `admin` users directly to `/admin/users` on `POST /login` (regardless of maintenance mode) and `GET /`.
+  - Strict role isolation (`src/routes/{page,profile,skill,availability,request,session,rating,message,report,points,notification}Routes.js`, `src/sockets/chatSocket.js`, `src/middlewares/notifications.js`, `src/models/userModel.js`, `src/services/{profile,message,request}Service.js`):
+    - Applied `requireRole(USER_ROLES.USER)` across all user-facing routes (`/welcome`, `/suggestions`, `/profile`, `/profile/*`, `/users/:id`, `/skills*`, `/availability*`, `/requests*`, `/sessions*`, `/messages*`, `/reports*`, `/points`, `/notifications*`), returning `403` if an admin attempts to view or mutate user resources.
+    - Rejected `admin` connections on Socket.IO live chat (`src/sockets/chatSocket.js`), skipped user notification badge queries for admins (`src/middlewares/notifications.js`), and excluded `admin` accounts from active peer lookups (`findActivePeersWithOfferedSkills`, `findActiveBasicPeers`) and peer-to-peer profile/message/swap targets.
+  - Admin-only layout & navigation (`src/views/layouts/base.pug`, `src/views/partials/{adminTopbar,sidebar}.pug`, `src/views/pages/error.pug`):
+    - Ensured authenticated `admin` sessions always render `adminSidebar.pug` (even on error pages) and skip user notification scripts, removed the `Switch to User App` (`/suggestions`) and `/notifications` links from `adminTopbar.pug` (pointing the topbar icon to `/admin/reports`), removed the admin switch link from `sidebar.pug`, and pointed `error.pug`'s back button to `/admin/users` for admins.
+  - Tests & checks:
+    - Extended `tests/pages.test.js`, `tests/admin.test.js`, and `tests/chatSocket.test.js` covering admin login/home redirects, `403` isolation across all user GET/POST routes and Socket.IO chat, admin-only sidebar/error rendering, and absence of user-app links on admin pages.
+
 ## Decisions
 
 Decisions made outside [docs/ARCHITECTURE.md](ARCHITECTURE.md):
@@ -174,6 +185,8 @@ Decisions made outside [docs/ARCHITECTURE.md](ARCHITECTURE.md):
 25. **Phase 8 admin safety guards, signed points adjustments, & error handling (`src/services/adminService.js`, `src/models/userModel.js`, `src/middlewares/errorHandler.js`, `src/views/pages/error.pug`)**:
     - Prevented admins from suspending themselves or other `admin` accounts, restricted skill moderation to `pending` skills, and capped `adjustPointsSchema` signed integer adjustments to non-zero values in `[-100000, 100000]` inside a single `prisma.$transaction` with `FOR UPDATE` row lock and balance `>= 0` guard.
     - Updated `errorHandler.js` to map malformed JSON (`entity.parse.failed` -> `400`) and oversized uploads (`LIMIT_FILE_SIZE` -> `413`), and updated `error.pug` to hide the sidebar for guests (`hideSidebar: !req.session?.user`).
+26. **Phase 8.1 admin-only access isolation (`src/routes/*`, `src/controllers/{auth,page}Controller.js`, `src/views/layouts/base.pug`, `src/views/partials/adminTopbar.pug`, `src/sockets/chatSocket.js`)**:
+    - Enforced `requireRole('user')` on all user-facing routes and Socket.IO chat connections rather than silently redirecting user routes, keeping `403 Forbidden` behavior symmetric with `requireRole('admin')` while redirecting `GET /` and `POST /login` to `/admin/users` and rendering `adminSidebar` + `Back to Admin Dashboard` on admin error pages.
 
 ## Deferred pages
 

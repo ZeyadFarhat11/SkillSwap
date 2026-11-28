@@ -1,6 +1,6 @@
 const express = require('express');
 const profileController = require('../controllers/profileController');
-const { requireAuth } = require('../middlewares/auth');
+const { requireAuth, requireRole } = require('../middlewares/auth');
 const { validate } = require('../middlewares/validate');
 const {
   uploadAvatarMiddleware,
@@ -8,15 +8,18 @@ const {
   verifyMultipartCsrf,
 } = require('../middlewares/upload');
 const { profileEditSchema, userIdParamSchema } = require('../validators/profileValidator');
+const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
+const requireUserRole = requireRole(USER_ROLES.USER);
 
-router.get('/profile', requireAuth, profileController.showOwnProfile);
+router.get('/profile', requireAuth, requireUserRole, profileController.showOwnProfile);
 
-router.get('/profile/edit', requireAuth, profileController.showEditProfile);
+router.get('/profile/edit', requireAuth, requireUserRole, profileController.showEditProfile);
 router.post(
   '/profile/edit',
   requireAuth,
+  requireUserRole,
   uploadOptionalAvatarMiddleware,
   verifyMultipartCsrf,
   validate(profileEditSchema, {
@@ -29,6 +32,7 @@ router.post(
 router.post(
   '/profile/avatar',
   requireAuth,
+  requireUserRole,
   uploadAvatarMiddleware,
   verifyMultipartCsrf,
   profileController.uploadAvatar
@@ -37,6 +41,7 @@ router.post(
 router.get(
   '/users/:id',
   requireAuth,
+  requireUserRole,
   validate(userIdParamSchema, { source: 'params' }),
   profileController.showUserProfile
 );
